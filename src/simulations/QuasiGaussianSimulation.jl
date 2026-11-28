@@ -87,7 +87,8 @@ function quasi_gaussian_simulation(
         length(times) - 1,
     )
     #
-    X = zeros(length(state_alias(model)), n_paths, length(times))
+    model_value_type = eltype(model.gaussian_model.sigma_T.sigma_f.values)
+    X = zeros(model_value_type, length(state_alias(model)), n_paths, length(times))
     #
     iter = 1:length(times)-1
     if with_progress_bar
