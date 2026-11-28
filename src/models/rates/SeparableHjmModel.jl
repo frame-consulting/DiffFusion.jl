@@ -229,9 +229,9 @@ end
 
 """
     func_y(
-        y0::AbstractArray{T,3},
+        y0::AbstractArray,
         chi::AbstractVector,
-        sigmaT::AbstractArray{T,3},
+        sigmaT::AbstractArray,
         s::ModelTime,
         t::ModelTime,
         )
@@ -243,13 +243,15 @@ Assume `y0` and `sigmaT` are (d,d,p) arrays.
 In this function we assume that sigma is constant over the time interval ``(s,t)``.
 """
 function func_y(
-    y0::AbstractArray{T,3},
+    y0::AbstractArray,
     chi::AbstractVector,
-    sigmaT::AbstractArray{T,3},
+    sigmaT::AbstractArray,
     s::ModelTime,
     t::ModelTime,
-    ) where T <: ModelValue
+    )
     # see func_y above
+    @assert length(size(y0)) == 3
+    @assert length(size(sigmaT)) == 3
     δt = t - s
     return [
         y0[i,j,l] * exp(-(chi[i] + chi[j]) * δt) +
