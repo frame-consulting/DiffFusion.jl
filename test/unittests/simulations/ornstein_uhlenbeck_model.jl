@@ -10,7 +10,7 @@ using Test
     values = [ 15. 10. 20. 30.; ] * 1.0e-2
     chi = DiffFusion.flat_parameter("Std", 0.10)
     sigma_x = DiffFusion.backward_flat_volatility("Std",times,values)
-    ou_model = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x)
+    ou_model = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x, false)
 
     @testset "Simple simulation OU Model." begin
         times = 0.0:2.0:10.0
@@ -63,8 +63,8 @@ using Test
         sigma_x_2 = DiffFusion.backward_flat_volatility("", times, values_2)
         chi_1 = DiffFusion.flat_parameter("", 0.10)
         chi_2 = DiffFusion.flat_parameter("", 0.15)
-        ou_model_1 = DiffFusion.ornstein_uhlenbeck_model("md/OU/1", chi_1, sigma_x_1)
-        ou_model_2 = DiffFusion.ornstein_uhlenbeck_model("md/OU/2", chi_2, sigma_x_2)
+        ou_model_1 = DiffFusion.ornstein_uhlenbeck_model("md/OU/1", chi_1, sigma_x_1, false)
+        ou_model_2 = DiffFusion.ornstein_uhlenbeck_model("md/OU/2", chi_2, sigma_x_2, false)
         #
         ch = DiffFusion.correlation_holder("Std")
         DiffFusion.set_correlation!(ch, "md/OU/1_x", "md/OU/2_x", 0.50)
@@ -90,6 +90,32 @@ using Test
             cov_sim = cov(sim.X[:,:,idx], dims=2)
             @test isapprox(cov_sim, cov_mod, atol = 2.0e-3)
         end
+    end
+
+    @testset "Exponential OU model simulation." begin
+        times = 0.0:2.0:10.0
+        n_paths = 2^10
+        chi = DiffFusion.flat_parameter("Std", 0.10)
+        exp_ou_model = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x, true)
+        sim = DiffFusion.simple_simulation(
+            exp_ou_model,
+            ch,
+            times,
+            n_paths,
+            with_progress_bar = false,
+        )
+        @test size(sim.X) == (1,1024,6)
+        # martingale test for exponential asset
+        # ... only holds for χ→0
+        one = vec(mean(exp.(sim.X), dims=(1,2)))
+        # display(one)
+        abs_tol = 0.01
+        @test one[1] == 1.0
+        @test isapprox(one[2], 1.0, atol = 1*abs_tol)
+        @test isapprox(one[3], 1.0, atol = 2*abs_tol)
+        @test isapprox(one[4], 1.0, atol = 2*abs_tol)
+        @test isapprox(one[5], 1.0, atol = 3*abs_tol)
+        @test isapprox(one[6], 1.0, atol = 5*abs_tol)
     end
 
 

@@ -9,6 +9,7 @@ struct OrnsteinUhlenbeckModel{T<:ModelValue} <: ComponentModel
     sigma_x::BackwardFlatVolatility{T}
     state_alias::Vector{String}
     factor_alias::Vector{String}
+    exponential_drift::Bool
 end
 
 
@@ -17,6 +18,7 @@ end
         alias::String,
         chi::ParameterTermstructure,
         sigma_x::BackwardFlatVolatility,
+        exponential_drift::Bool,
         )
 
 Create an Ornstein-Uhlenbeck model.
@@ -25,13 +27,14 @@ function ornstein_uhlenbeck_model(
     alias::String,
     chi::ParameterTermstructure,
     sigma_x::BackwardFlatVolatility,
+    exponential_drift::Bool,
     )
     # check inputs first
     @assert length(chi()) == 1  # scalar and constant mean reversion
     @assert length(sigma_x(0.0)) == 1  # scalar volatility
     state_alias = [ alias * "_x" ]
     factor_alias = [ alias * "_x" ]
-    return OrnsteinUhlenbeckModel(alias, chi, sigma_x, state_alias, factor_alias)
+    return OrnsteinUhlenbeckModel(alias, chi, sigma_x, state_alias, factor_alias, exponential_drift)
 end
 
 
@@ -105,6 +108,11 @@ function Theta(
     X::Union{ModelState, Nothing} = nothing,
     )
     @assert isnothing(X) == !state_dependent_Theta(m)
+    if m.exponential_drift
+        Γ = ones(1, 1)
+        ν² = covariance(m, Γ, s, t, X)
+        return -0.5 * vec(ν²)
+    end
     return zeros(1)
 end
 

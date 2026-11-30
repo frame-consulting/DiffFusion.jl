@@ -174,6 +174,7 @@ function serialise(o::OrnsteinUhlenbeckModel)
     d["alias"]       = serialise(o.alias)
     d["chi"]         = serialise(o.chi)
     d["sigma_x"]     = serialise(o.sigma_x)
+    d["exponential_drift"] = serialise(o.exponential_drift)
     return d
 end
 

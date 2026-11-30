@@ -53,6 +53,7 @@ using Test
             "OU",
             DiffFusion.flat_parameter("", 0.10),   # chi
             DiffFusion.flat_volatility("", 0.20),  # sigma_x
+            false,  # exponential_drift
         )
 
         slope_d_dom = DiffFusion.flat_parameter([ 10., 10., 10. ] .* (-1.e-2) )
