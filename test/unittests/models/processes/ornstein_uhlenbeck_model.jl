@@ -9,7 +9,7 @@ using Test
     sigma_x = DiffFusion.backward_flat_volatility("Std",times,values)
 
     @testset "Model setup." begin
-        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x)
+        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x, true)
         @test DiffFusion.alias(m) == "OU"
         @test DiffFusion.state_alias(m) == [ "OU_x" ]
         @test DiffFusion.factor_alias(m) == [ "OU_x" ]
@@ -21,7 +21,7 @@ using Test
     end
 
     @testset "Model functions." begin
-        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x)
+        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x, false)
         #
         @test DiffFusion.Theta(m, 0.0, 1.0) == zeros(1)
         @test DiffFusion.H_T(m, 1.0, 2.0) == exp(-0.1) * ones(1,1)
@@ -35,12 +35,13 @@ using Test
     end
 
     @testset "Covariance calculation" begin
-        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x)
+        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x, true)
         @test DiffFusion.covariance(m, nothing, 0.0, 1.0, nothing) == reshape([ (1. - exp(-2*0.1)) / (2*0.1) * 225.], (1,1))
+        @test DiffFusion.Theta(m, 0.0, 1.0) == -0.5 * reshape([ (1. - exp(-2*0.1)) / (2*0.1) * 225.], (1,))
     end
 
     @testset "Access model state variables" begin
-        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x)
+        m = DiffFusion.ornstein_uhlenbeck_model("OU", chi, sigma_x, false)
         dict = DiffFusion.alias_dictionary(DiffFusion.state_alias(m))
         X = [ 1. ] * [ 1., 2., 3. ]'
         SX = DiffFusion.model_state(X, dict)

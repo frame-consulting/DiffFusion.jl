@@ -44,7 +44,8 @@ using Test
     ou_model = DiffFusion.ornstein_uhlenbeck_model(
         "OU",
         DiffFusion.flat_parameter("Std", 0.10),  # chi
-        DiffFusion.flat_volatility("Std", 0.20),  # sigma_x
+        DiffFusion.flat_volatility("Std", 0.20),  # sigma_x,
+        false,  # exponential_drift
     )
 
 

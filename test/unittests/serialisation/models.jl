@@ -230,6 +230,7 @@ using YAML
             "OU",
             DiffFusion.flat_parameter("", 0.10),   # chi
             DiffFusion.flat_volatility("", 0.20),  # sigma_x
+            false,  # exponential_drift
         )
 
         slope_d_dom = DiffFusion.flat_parameter([ 10., 10., 10. ] .* (-1.e-2) )
@@ -581,7 +582,7 @@ using YAML
     @testset "OrnsteinUhlenbeckModel (de-)serialisation." begin
         χ = DiffFusion.flat_parameter(0.50)
         σ = DiffFusion.flat_volatility(0.15)
-        m = DiffFusion.ornstein_uhlenbeck_model("OU", χ, σ)
+        m = DiffFusion.ornstein_uhlenbeck_model("OU", χ, σ, false)
         #
         ref_dict = Dict()
         s = DiffFusion.serialise(m)
@@ -603,6 +604,7 @@ using YAML
                 "times" => [0.0],
                 "values" => [[0.15]]
                 ),
+            "exponential_drift" => false,
         )
         o = DiffFusion.deserialise(d, ref_dict)
         @test s == d

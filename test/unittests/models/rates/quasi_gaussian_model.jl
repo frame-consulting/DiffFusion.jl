@@ -55,6 +55,7 @@ using Test
         "OU",
         DiffFusion.flat_parameter("Std", 0.10),  # chi
         DiffFusion.flat_volatility("Std", 0.20),  # sigma_x
+        true,  # exponential_drift
     )
     volatility_function = exp
 
