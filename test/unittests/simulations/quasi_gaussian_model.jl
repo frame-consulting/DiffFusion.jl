@@ -45,7 +45,7 @@ using Test
         "OU",
         DiffFusion.flat_parameter("Std", 0.10),  # chi
         DiffFusion.flat_volatility("Std", 0.20),  # sigma_x,
-        false,  # exponential_drift
+        true,  # exponential_drift
     )
 
 
@@ -262,6 +262,80 @@ using Test
         # println(maximum(abs.(sim0.X - sim1.X)))
     end
 
+
+    @testset "QuasiGaussianSimulation with trivial stochastic volatility." begin
+
+        @info "Run QuasiGaussianSimulation test with trivial stochastic volatility..."
+
+        slope_d = DiffFusion.backward_flat_parameter("Std", times, slope_d_vals)
+        slope_u = DiffFusion.backward_flat_parameter("Std", times, slope_u_vals)
+        volatility_model = ou_model
+        volatility_function = (x) -> 1.0
+        #
+        m0 = DiffFusion.quasi_gaussian_multi_factor_model(
+            gaussian_model, slope_d, slope_u, sigma_min, sigma_max,
+            nothing, nothing,
+        )
+        #
+        m1 = DiffFusion.quasi_gaussian_multi_factor_model(
+            gaussian_model, slope_d, slope_u, sigma_min, sigma_max,
+            volatility_model, volatility_function,
+        )
+        #
+        sim_times = 0.0:1.0:10.0
+        n_paths = 2^10
+        #
+        @time sim1 = DiffFusion.quasi_gaussian_simulation_with_volatility_model(
+            m1, ch, sim_times, n_paths, with_progress_bar = false,
+            # brownian_increments = DiffFusion.sobol_brownian_increments
+            store_brownian_increments = true,
+        )
+        saved_brownian_increments = (n_states, n_paths, n_times) -> @view sim1.dZ[begin:end-1,:,:]
+        #
+        @time sim0 = DiffFusion.quasi_gaussian_simulation(
+            m0, ch, sim_times, n_paths, with_progress_bar = false,
+            brownian_increments = saved_brownian_increments,
+            store_brownian_increments = true,
+        )
+        #
+        @test isapprox(sim1.X[begin:end-1,:,:], sim0.X, atol=1.0e-16)
+    end
+
+
+    @testset "QuasiGaussianSimulation with non-trivial stochastic volatility." begin
+
+        @info "Run QuasiGaussianSimulation test with non-trivial stochastic volatility..."
+
+        slope_d = DiffFusion.backward_flat_parameter("Std", times, slope_d_vals)
+        slope_u = DiffFusion.backward_flat_parameter("Std", times, slope_u_vals)
+        volatility_model = ou_model
+        volatility_function = exp
+        #
+        m0 = DiffFusion.quasi_gaussian_multi_factor_model(
+            gaussian_model, slope_d, slope_u, sigma_min, sigma_max,
+            volatility_model, volatility_function,
+        )
+        #
+        m1 = DiffFusion.diagonal_model("Std", [ m0, m0.volatility_model ])
+        #
+        sim_times = 0.0:1.0:10.0
+        n_paths = 2^10
+        #
+        @time sim0 = DiffFusion.quasi_gaussian_simulation(
+            m0, ch, sim_times, n_paths, with_progress_bar = false,
+            # brownian_increments = DiffFusion.sobol_brownian_increments
+            store_brownian_increments = true,
+        )
+        saved_brownian_increments = (n_states, n_paths, n_times) -> sim0.dZ
+        #
+        @time sim1 = DiffFusion.state_dependent_simulation(
+            m1, ch, sim_times, n_paths, with_progress_bar = false,
+            brownian_increments = saved_brownian_increments,
+        )
+        @test isapprox(sim0.X, sim1.X, atol=1.0e-11)
+    end
+
+
     @testset "Simulations with integer input" begin
         # test issue related to #127
         @info "Run simulations with integer input test..."
@@ -286,6 +360,18 @@ using Test
             m0, ch, sim_times, n_paths, with_progress_bar = false, # brownian_increments = DiffFusion.sobol_brownian_increments
         )
         @test isapprox(sim0.X, sim1.X, atol=1.0e-10)
+        #
+        # for test coverage
+        volatility_model = ou_model
+        volatility_function = exp
+        m2 = DiffFusion.quasi_gaussian_multi_factor_model(
+            gaussian_model, slope_d, slope_u, sigma_min, sigma_max,
+            volatility_model, volatility_function,
+        )
+        @time sim2 = DiffFusion.quasi_gaussian_simulation(
+            m2, ch, sim_times, n_paths, with_progress_bar = true, # brownian_increments = DiffFusion.sobol_brownian_increments
+        )
+
     end
 
 end
