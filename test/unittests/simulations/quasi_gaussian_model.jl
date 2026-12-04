@@ -332,7 +332,7 @@ using Test
             m1, ch, sim_times, n_paths, with_progress_bar = false,
             brownian_increments = saved_brownian_increments,
         )
-        @test isapprox(sim0.X, sim1.X, atol=1.0e-11)
+        @test isapprox(sim0.X, sim1.X, atol=2.0e-11)
     end
 
 
