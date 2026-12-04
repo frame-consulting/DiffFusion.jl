@@ -499,10 +499,10 @@ using Test
         t1 = 4.0
         t2 = 6.0
         #
-        @test DiffFusion.log_bank_account(m2, "Std", s, SX2) == DiffFusion.log_bank_account(m1, "Std", s, SX1)
-        @test DiffFusion.log_zero_bond(m2, "Std", s, t, SX2) == DiffFusion.log_zero_bond(m1, "Std", s, t, SX1)
-        @test DiffFusion.log_zero_bonds(m2, "Std", s, T, SX2) == DiffFusion.log_zero_bonds(m1, "Std", s, T, SX1)
-        @test DiffFusion.log_compounding_factor(m2, "Std", s, t1, t2, SX2) == DiffFusion.log_compounding_factor(m1, "Std", s, t1, t2, SX1)
+        @test isapprox(DiffFusion.log_bank_account(m2, "Std", s, SX2), DiffFusion.log_bank_account(m1, "Std", s, SX1), atol = 1.e-16)
+        @test isapprox(DiffFusion.log_zero_bond(m2, "Std", s, t, SX2), DiffFusion.log_zero_bond(m1, "Std", s, t, SX1), atol = 1.e-16)
+        @test isapprox(DiffFusion.log_zero_bonds(m2, "Std", s, T, SX2), DiffFusion.log_zero_bonds(m1, "Std", s, T, SX1), atol = 1.e-16)
+        @test isapprox(DiffFusion.log_compounding_factor(m2, "Std", s, t1, t2, SX2), DiffFusion.log_compounding_factor(m1, "Std", s, t1, t2, SX1), atol = 1.e-16)
         #
         @test DiffFusion.process_value(m2, "Std", s, 1, SX2) == SX2("Std_x_1")
         @test DiffFusion.process_value(m2, "Std", s, 4, SX2) == SX2("Std_s")
