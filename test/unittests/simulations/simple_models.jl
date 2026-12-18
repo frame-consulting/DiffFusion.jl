@@ -4,6 +4,17 @@ using SparseArrays
 using StatsBase
 using Test
 
+
+@testset "Test simulation times" begin
+    times = DiffFusion.simulation_times(10.0, 1.0, 0.5, 1.0/365)
+    times_ref = [0.0, 0.001953125, 0.00390625, 0.0078125, 0.015625, 0.03125, 0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
+    @test times == times_ref
+    @test times[1] == 0.0
+    @test times[end] == 10.0
+    @test length(times) == length(times_ref)
+end
+
+
 @testset "SimpleModel simulation" begin
 
     include("../test_tolerances.jl")
