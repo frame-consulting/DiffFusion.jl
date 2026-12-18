@@ -120,6 +120,7 @@ include("analytics/Valuations.jl")
 include("analytics/Covariances.jl")
 
 include("calibration/ImpliedSwaptionVolatilities.jl")
+include("calibration/QuasiGaussianMultiFactorModelCalibration.jl")
 
 include("serialisation/Serialisations.jl")
 include("serialisation/Array.jl")
