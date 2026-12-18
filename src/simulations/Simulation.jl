@@ -1,4 +1,38 @@
 
+
+"""
+    simulation_times(
+        end_time::ModelTime,
+        step_size::ModelTime,
+        decay::ModelTime = 0.5,
+        min_step::ModelTime = 1.0/365
+    )
+
+Generate Monte-Carlo simulation times with a geometric decay
+of step sizes until a minimum step size is reached and then
+a uniform step size until the end time.
+"""
+function simulation_times(
+    end_time::ModelTime,
+    step_size::ModelTime,
+    decay::ModelTime = 0.5,
+    min_step::ModelTime = 1.0/365
+    )
+    #
+    times = ModelTime[]
+    t = step_size
+    while t > min_step
+        push!(times, t *= decay)
+    end
+    times = vcat(
+        [0.0],
+        reverse(times),
+        collect(step_size:step_size:end_time)
+    )
+    return times
+end
+
+
 """
     struct Simulation
         model::Model
