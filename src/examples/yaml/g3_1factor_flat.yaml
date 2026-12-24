@@ -7,7 +7,7 @@
     constructor: "NumeraireEntry"
     context_key: "USD"
     model_alias: "md/USD"
-    termstructure_alias:
+    termstructure_dict:
       <empty_key> : "yc/USD:SOFR"
       SOFR : "yc/USD:SOFR"
   rates:
@@ -16,7 +16,7 @@
       constructor: "RatesEntry"
       context_key: "USD"
       model_alias: "md/USD"
-      termstructure_alias:
+      termstructure_dict:
         <empty_key> : "yc/USD:SOFR"
         SOFR : "yc/USD:SOFR"
         LIB3M : "yc/USD:LIB3M"
@@ -25,7 +25,7 @@
       constructor: "RatesEntry"
       context_key: "EUR"
       model_alias: "md/EUR"
-      termstructure_alias:
+      termstructure_dict:
         <empty_key> : "yc/EUR:XCCY"
         XCCY : "yc/EUR:XCCY"
         ESTR : "yc/EUR:ESTR"
@@ -35,7 +35,7 @@
       constructor: "RatesEntry"
       context_key: "GBP"
       model_alias: "md/GBP"
-      termstructure_alias:
+      termstructure_dict:
         <empty_key> : "yc/GBP:XCCY"
         XCCY : "yc/GBP:XCCY"
         SONIA : "yc/GBP:SONIA"
@@ -48,9 +48,9 @@
       domestic_model_alias: "md/USD"
       foreign_model_alias: "md/EUR"
       asset_spot_alias: "pa/EUR-USD"
-      domestic_termstructure_alias:
+      domestic_termstructure_dict:
         <empty_key> : "yc/USD:SOFR"
-      foreign_termstructure_alias:
+      foreign_termstructure_dict:
         <empty_key> : "yc/EUR:XCCY"
     GBP-USD:
       typename: "DiffFusion.AssetEntry"
@@ -60,9 +60,9 @@
       domestic_model_alias: "md/USD"
       foreign_model_alias: "md/GBP"
       asset_spot_alias: "pa/GBP-USD"
-      domestic_termstructure_alias:
+      domestic_termstructure_dict:
         <empty_key> : "yc/USD:SOFR"
-      foreign_termstructure_alias:
+      foreign_termstructure_dict:
         <empty_key> : "yc/GBP:XCCY"
   forward_indices:
     EUHICP:

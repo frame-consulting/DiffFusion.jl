@@ -150,4 +150,175 @@ using Test
         @test obj.X == obj_ref.X
     end
 
+    @testset "Test deserialise_object validation and coercion." begin
+        #
+        # Valid payloads are unaffected by validation and coercion.
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FixedRateCoupon",
+            "constructor" => "FixedRateCoupon",
+            "pay_time" => 1.0,
+            "fixed_rate" => 0.03,
+            "year_fraction" => 0.5,
+            "first_time" => "nothing",
+        )
+        obj = DiffFusion.deserialise(d)
+        @test obj.pay_time == 1.0
+        @test obj.fixed_rate == 0.03
+        @test obj.year_fraction == 0.5
+        @test isnothing(obj.first_time)
+        #
+        # Parametric (UnionAll) struct constructor.
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.ForwardFlatParameter",
+            "constructor" => "ForwardFlatParameter",
+            "alias" => "USD",
+            "times" => [ 1.0, 2.0, 5.0 ],
+            "values" => [ [ 50.0, 60.0, 70.0 ], [ 50.0, 50.0, 50.0 ], [ 30.0, 20.0, 40.0 ] ],
+        )
+        obj = DiffFusion.deserialise(d)
+        obj_ref = DiffFusion.forward_flat_parameter(
+            "USD",
+            [ 1.0, 2.0, 5.0 ],
+            [ 50.0 60.0 70.0; 50.0 50.0 50.0; 30.0 20.0 40.0 ],
+        )
+        @test string(obj) == string(obj_ref)
+        #
+        # Function constructors are exempt from key validation.
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FlatForward",
+            "constructor" => "flat_forward",
+            "alias" => "USD",
+            "rate" => 0.03,
+        )
+        @test DiffFusion.deserialise(d) == DiffFusion.FlatForward("USD", 0.03)
+        #
+        # Non-struct types (here an @enum) are exempt from key validation.
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.BenchmarkTimesScaling",
+            "constructor" => "BenchmarkTimesScaling",
+            "enumeration" => 1,
+        )
+        @test DiffFusion.deserialise(d) == DiffFusion.ZeroRateScaling
+        #
+        # Unknown key names for struct constructors throw an informative error.
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FixedRateCoupon",
+            "constructor" => "FixedRateCoupon",
+            "pay_time" => 1.0,
+            "rate" => 0.03,  # wrong key, expected fixed_rate
+            "year_fraction" => 0.5,
+            "first_time" => "nothing",
+        )
+        err = try
+            DiffFusion.deserialise(d)
+            nothing
+        catch e
+            e
+        end
+        @test isa(err, ArgumentError)
+        @test occursin("rate", string(err))
+        @test occursin("fixed_rate", string(err))
+        #
+        # The same applies to parametric struct constructors.
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.ForwardFlatParameter",
+            "constructor" => "ForwardFlatParameter",
+            "alias" => "USD",
+            "times" => [ 1.0, 2.0, 5.0 ],
+            "value" => [ [ 50.0, 60.0, 70.0 ] ],  # wrong key, expected values
+        )
+        @test_throws ArgumentError DiffFusion.deserialise(d)
+        #
+        # Key validation can be disabled, restoring previous behaviour.
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FixedRateCoupon",
+            "constructor" => "FixedRateCoupon",
+            "pay_time" => 1.0,
+            "rate" => 0.03,
+            "year_fraction" => 0.5,
+            "first_time" => "nothing",
+        )
+        obj = DiffFusion.deserialise(d; validate_keys = false)
+        @test obj.fixed_rate == 0.03
+        #
+        # Key validation propagates to nested objects (dicts and vectors).
+        #
+        d_inner = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FixedRateCoupon",
+            "constructor" => "FixedRateCoupon",
+            "pay_time" => 1.0,
+            "rate" => 0.03,
+            "year_fraction" => 0.5,
+            "first_time" => "nothing",
+        )
+        d_outer = OrderedDict{String, Any}( "coupon" => d_inner )
+        @test_throws ArgumentError DiffFusion.deserialise(d_outer)
+        obj = DiffFusion.deserialise(d_outer; validate_keys = false)
+        @test obj["coupon"].fixed_rate == 0.03
+        @test_throws ArgumentError DiffFusion.deserialise([ d_inner ])
+        obj = DiffFusion.deserialise([ d_inner ]; validate_keys = false)
+        @test obj[1].fixed_rate == 0.03
+        #
+        # A missing positional argument throws an error naming the expected
+        # method signatures (previously a raw MethodError).
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.ForwardFlatParameter",
+            "constructor" => "forward_flat_parameter",
+            "times" => [ 0.0, 1.0 ],
+            "values" => [ 0.03, 0.04 ],
+        )
+        err = try
+            DiffFusion.deserialise(d)
+            nothing
+        catch e
+            e
+        end
+        @test isa(err, ArgumentError)
+        @test occursin("received 2 positional argument", string(err))
+        @test occursin("alias::String", string(err))
+        @test occursin("forward_flat_parameter", string(err))
+        #
+        # Integer arguments for Float64-typed parameters are coerced to Float64
+        # when the original call would otherwise fail dispatch (e.g. JSON
+        # payloads where 0 and 0.0 are indistinguishable).
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "Vector{Float64}",
+            "constructor" => "collateral_call_times",
+            "Δt" => 0.25,
+            "first_call_time" => 1,
+            "last_call_time" => 5,
+        )
+        obj = DiffFusion.deserialise(d)
+        @test obj == DiffFusion.collateral_call_times(0.25, 1.0, 5.0)
+        @test isa(obj, Vector{Float64})
+        #
+        # Coercion can be disabled, restoring the previous MethodError.
+        #
+        @test_throws MethodError DiffFusion.deserialise(d; coerce_numbers = false)
+        #
+        # Integer arguments accepted by a candidate parameter type are left
+        # unchanged (here ModelValue = Number accepts integers as-is).
+        #
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FixedRateCoupon",
+            "constructor" => "FixedRateCoupon",
+            "pay_time" => 1.0,
+            "fixed_rate" => 3,
+            "year_fraction" => 0.5,
+            "first_time" => "nothing",
+        )
+        obj = DiffFusion.deserialise(d)
+        @test obj.fixed_rate == 3
+        @test isa(obj.fixed_rate, Int)
+    end
+
 end
