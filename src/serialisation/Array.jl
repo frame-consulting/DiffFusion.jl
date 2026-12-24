@@ -54,15 +54,34 @@ function serialise(o::AbstractArray)
 end
 
 """
-    deserialise(o::AbstractVector, d::Union{AbstractDict, Nothing} = nothing)
+    deserialise(
+        o::AbstractVector,
+        d::Union{AbstractDict, Nothing} = nothing;
+        validate_keys::Bool = true,
+        coerce_numbers::Bool = true,
+    )
 
 De-serialise vector or matrix.
+
+The keyword arguments `validate_keys` and `coerce_numbers` are passed through
+to nested de-serialisation calls. See `deserialise_object`.
 """
-function deserialise(o::AbstractVector, d::Union{AbstractDict, Nothing} = nothing)
+function deserialise(
+    o::AbstractVector,
+    d::Union{AbstractDict, Nothing} = nothing;
+    validate_keys::Bool = true,
+    coerce_numbers::Bool = true,
+)
     if (length(o) > 0) && isa(o[1], AbstractVector)
         # beware row-major serialisation
-        return vcat(( deserialise(v, d)' for v in o )...)
+        return vcat((
+            deserialise(v, d; validate_keys = validate_keys, coerce_numbers = coerce_numbers)'
+            for v in o
+        )...)
     end
-    return [ deserialise(e, d) for e in o ]
+    return [
+        deserialise(e, d; validate_keys = validate_keys, coerce_numbers = coerce_numbers)
+        for e in o
+    ]
 end
 
