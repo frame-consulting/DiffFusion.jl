@@ -567,12 +567,3 @@ function quasi_gaussian_multi_factor_model(
     )
 end
 
-
-"""
-Modify trace output globally for `LsqFit.curve_fit(...)`.
-"""
-function __init__()
-    @eval function Base.show(io::IO, t::LsqFit.LMState)
-        @printf io "  LsqFit.LMState: iter = %2d  |f| = %14e  |∇| = %14e" t.iteration t.value t.g_norm
-    end
-end
