@@ -260,21 +260,18 @@ end
 """
     _vararg_info(p)
 
-Inspect a method signature parameter `p`. Return `nothing` if `p` is a regular
-(fixed-arity) parameter type, or a tuple `(T, n)` if `p` is a `Vararg`
-parameter with element type `T`. Here, `n` is the fixed number of repetitions
-for `Vararg{T, n}` with known `n`, and `nothing` for unbounded `Vararg{T}`
-(including `Vararg{T, N}` with unknown `N`).
+Inspect a method signature parameter `p`. Return the element type `T` if `p`
+is a `Vararg` parameter, or `nothing` if `p` is a regular (fixed-arity)
+parameter type.
 
-Two representations of `Vararg` in method signatures need to be handled:
- - `Core.TypeofVararg` values with fields `T` and `N` (recent Julia versions),
- - `DataType`s with `name.name == :Vararg` (older Julia versions).
-
-`UnionAll` wrappers are unwrapped before inspection. Note that `Vararg{T, n}`
-with known `n` typically appears expanded as `n` separate parameters in the
-signature tuple; the explicit handling above is a safeguard. In particular,
-`UnionAll` parameter types such as `AbstractVector` or `AbstractMatrix` are
-NOT varargs and must not be treated as such.
+`Vararg` parameters appear in method signatures as `Core.TypeofVararg` values
+(with field `T`), possibly wrapped in `UnionAll`, which is unwrapped before
+inspection. `Vararg{T, N}` with known `N` never appears in a signature: it is
+expanded into `N` separate parameters of the signature tuple. Unbounded
+`Vararg{T}` and `Vararg{T, N}` with unknown `N` both accept any number of
+remaining arguments and are treated alike. Note that `UnionAll` parameter
+types such as `AbstractVector` or `AbstractMatrix` are NOT varargs and must
+not be treated as such.
 """
 function _vararg_info(p)
     q = p
@@ -282,14 +279,7 @@ function _vararg_info(p)
         q = q.body
     end
     if isa(q, Core.TypeofVararg)
-        n = isdefined(q, :N) ? q.N : nothing
-        return (q.T, n)
-    end
-    if isa(q, DataType) && q.name.name == :Vararg
-        ps = q.parameters
-        T = length(ps) >= 1 ? ps[1] : Any
-        n = length(ps) >= 2 ? ps[2] : nothing
-        return (T, n)
+        return q.T
     end
     return nothing
 end
@@ -304,18 +294,12 @@ function _method_accepts_nargs(m::Method, n_args::Int)
     sig = Base.unwrap_unionall(m.sig)
     n_fixed = 0
     for j in 2:length(sig.parameters)  # drop the function (or type) itself
-        vararg = _vararg_info(sig.parameters[j])
-        if isnothing(vararg)
+        if isnothing(_vararg_info(sig.parameters[j]))
             n_fixed += 1
         else
-            (_, n) = vararg
-            if isa(n, Int)
-                n_fixed += n
-            else
-                # unbounded Vararg (or Vararg with unknown count): any number
-                # of remaining arguments is accepted
-                return n_args >= n_fixed
-            end
+            # unbounded Vararg (including Vararg{T, N} with unknown N): any
+            # number of remaining arguments is accepted
+            return n_args >= n_fixed
         end
     end
     return n_args == n_fixed
@@ -333,23 +317,15 @@ function _param_type_at(m::Method, i::Int)
     pos = 0  # number of positional arguments covered so far
     for j in 2:length(sig.parameters)
         p = sig.parameters[j]
-        vararg = _vararg_info(p)
-        if isnothing(vararg)
+        T = _vararg_info(p)
+        if isnothing(T)
             pos += 1
             if pos == i
                 return p
             end
         else
-            (T, n) = vararg
-            if isa(n, Int)
-                if pos < i <= pos + n
-                    return T
-                end
-                pos += n
-            else
-                # unbounded Vararg covers all remaining positions
-                return i > pos ? T : nothing
-            end
+            # unbounded Vararg covers all remaining positions
+            return i > pos ? T : nothing
         end
     end
     return nothing
@@ -376,25 +352,20 @@ Render the positional argument signature of method `m` as a string, using
 argument names where available.
 """
 function _method_signature_string(m::Method)
-    try
-        sig = Base.unwrap_unionall(m.sig)
-        arg_names = Base.method_argnames(m)
-        parts = String[]
-        for j in 2:length(sig.parameters)
-            p = sig.parameters[j]
-            name = j <= length(arg_names) ? string(arg_names[j]) : "arg$(j - 1)"
-            vararg = _vararg_info(p)
-            if isnothing(vararg)
-                push!(parts, string(name, "::", string(p)))
-            else
-                (T, n) = vararg
-                push!(parts, string(name, "::", string(T), isa(n, Int) ? "" : "..."))
-            end
+    sig = Base.unwrap_unionall(m.sig)
+    arg_names = Base.method_argnames(m)
+    parts = String[]
+    for j in 2:length(sig.parameters)
+        p = sig.parameters[j]
+        name = j <= length(arg_names) ? string(arg_names[j]) : "arg$(j - 1)"
+        T = _vararg_info(p)
+        if isnothing(T)
+            push!(parts, string(name, "::", string(p)))
+        else
+            push!(parts, string(name, "::", string(T), "..."))
         end
-        return "(" * join(parts, ", ") * ")"
-    catch
-        return string(m.sig)
     end
+    return "(" * join(parts, ", ") * ")"
 end
 
 
@@ -440,25 +411,20 @@ Check that `func` has at least one method accepting `n_args` positional
 arguments. Throw an `ArgumentError` listing the available method signatures
 otherwise.
 
-If `func` cannot be inspected (e.g. it is not callable), or if method
-reflection fails unexpectedly, the check is skipped and the constructor call
-itself produces the appropriate error.
+Method reflection is only well-defined for functions and types. Anything else
+(e.g. a constant named as constructor) is skipped and left to the constructor
+call, which produces the appropriate error.
 """
 function _check_constructor_arity(func, func_name::String, n_args::Int)
-    local method_list
-    try
-        method_list = collect(methods(func))
-    catch
+    # Method reflection is only well-defined for functions and types.
+    # Anything else (e.g. a constant named as constructor) is left to the
+    # constructor call, which produces the appropriate error.
+    if !(func isa Function || func isa Type)
         return
     end
+    method_list = collect(methods(func))
     isempty(method_list) && return
-    local matched
-    try
-        matched = any(m -> _method_accepts_nargs(m, n_args), method_list)
-    catch
-        return
-    end
-    if !matched
+    if !any(m -> _method_accepts_nargs(m, n_args), method_list)
         signatures = join(
             ("    " * func_name * _method_signature_string(m) for m in method_list),
             "\n",
@@ -487,19 +453,15 @@ converted value. This addresses JSON payloads in which integral floats
 round-trip as integers and would otherwise fail dispatch with a `MethodError`.
 """
 function _coerce_numeric_args(func, args::Vector)
-    local method_list
-    try
-        method_list = collect(methods(func))
-    catch
+    # Method reflection is only well-defined for functions and types.
+    # Anything else (e.g. a constant named as constructor) is left to the
+    # constructor call, which produces the appropriate error.
+    if !(func isa Function || func isa Type)
         return args
     end
+    method_list = collect(methods(func))
     n_args = length(args)
-    local matching
-    try
-        matching = filter(m -> _method_accepts_nargs(m, n_args), method_list)
-    catch
-        return args
-    end
+    matching = filter(m -> _method_accepts_nargs(m, n_args), method_list)
     isempty(matching) && return args
     coerced = copy(args)
     for i in 1:n_args
