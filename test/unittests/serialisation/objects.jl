@@ -4,6 +4,12 @@ using Distributed
 using OrderedCollections
 using Test
 
+# Test-local methods with vararg parameters, used to test the vararg handling
+# of the serialisation validation helpers directly. No constructor reachable
+# via deserialise_object has an unexpanded vararg parameter.
+_serialisation_test_vararg(x::Int, ys::Float64...) = (x, ys)
+_serialisation_test_vararg_any(ys...) = ys
+
 @testset "Test object (de-)serialisation" begin
     
     @testset "Test object with args." begin
@@ -319,6 +325,49 @@ using Test
         obj = DiffFusion.deserialise(d)
         @test obj.fixed_rate == 3
         @test isa(obj.fixed_rate, Int)
+    end
+
+    @testset "Test serialisation validation helpers." begin
+        m_vararg = first(methods(_serialisation_test_vararg))
+        m_vararg_any = first(methods(_serialisation_test_vararg_any))
+        m_fixed = first(methods(DiffFusion.collateral_call_times))
+        #
+        # _vararg_info returns the element type of vararg parameters and
+        # nothing for regular parameter types (incl. UnionAll types).
+        sig_vararg = Base.unwrap_unionall(m_vararg.sig)
+        @test DiffFusion._vararg_info(sig_vararg.parameters[2]) === nothing
+        @test DiffFusion._vararg_info(sig_vararg.parameters[3]) == Float64
+        @test DiffFusion._vararg_info(Int) === nothing
+        @test DiffFusion._vararg_info(AbstractVector) === nothing
+        #
+        # _method_accepts_nargs with unbounded varargs.
+        @test DiffFusion._method_accepts_nargs(m_vararg, 1)
+        @test DiffFusion._method_accepts_nargs(m_vararg, 4)
+        @test !DiffFusion._method_accepts_nargs(m_vararg, 0)
+        @test DiffFusion._method_accepts_nargs(m_vararg_any, 0)
+        @test DiffFusion._method_accepts_nargs(m_vararg_any, 7)
+        @test DiffFusion._method_accepts_nargs(m_fixed, 3)
+        @test !DiffFusion._method_accepts_nargs(m_fixed, 2)
+        #
+        # _param_type_at incl. vararg positions and uncovered positions.
+        @test DiffFusion._param_type_at(m_vararg, 1) == Int
+        @test DiffFusion._param_type_at(m_vararg, 2) == Float64
+        @test DiffFusion._param_type_at(m_vararg, 9) == Float64
+        @test DiffFusion._param_type_at(m_fixed, 3) == Float64
+        @test DiffFusion._param_type_at(m_fixed, 4) === nothing
+        #
+        # _method_signature_string renders vararg parameters.
+        @test occursin("ys::Float64...", DiffFusion._method_signature_string(m_vararg))
+        #
+        # _safe_isa returns false when the isa check throws.
+        @test DiffFusion._safe_isa(1.0, Float64)
+        @test !DiffFusion._safe_isa(1.0, String)
+        @test !DiffFusion._safe_isa(1, 42)
+        #
+        # Constructors that are neither functions nor types are left to the
+        # constructor call.
+        @test DiffFusion._check_constructor_arity(42, "answer", 1) === nothing
+        @test DiffFusion._coerce_numeric_args(42, Any[1]) == Any[1]
     end
 
 end
