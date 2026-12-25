@@ -144,6 +144,28 @@ using Test
             0.007062832134847158,
         ]
         @test isapprox(vols, vols, atol=1.0e-14)
+        #
+        # integer-typed fixed_times (e.g. from JSON payloads) must give identical results
+        (vols_int, _) = DiffFusion.implied_swaption_volatilities(
+            path,
+            expiry_time,
+            [2, 3, 4, 5],
+            fixed_weights,
+            disc_key,
+            relative_strikes,
+        )
+        @test vols_int == vols
+        #
+        yts = DiffFusion.flat_forward("EUR", 0.03)
+        result_ref = DiffFusion.implied_swaption_volatilities(
+            sim, yts, expiry_time, fixed_times, fixed_weights, relative_strikes,
+        )
+        result_int = DiffFusion.implied_swaption_volatilities(
+            sim, yts, expiry_time, [2, 3, 4, 5], fixed_weights, relative_strikes,
+        )
+        @test result_int.volatilities == result_ref.volatilities
+        @test result_int.swap_rate == result_ref.swap_rate
+        @test result_int.swap_rate_yts == result_ref.swap_rate_yts
 
     end
 

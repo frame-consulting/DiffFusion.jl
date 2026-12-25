@@ -280,6 +280,9 @@ end
         @test maximum(abs.(dfT[:,1] - DiffFusion.zero_bond(p, t, 4.0, "USD"))) < 1.0e-13
         @test maximum(abs.(dfT[:,2] - DiffFusion.zero_bond(p, t, 5.0, "USD"))) < 1.0e-13
         @test maximum(abs.(dfT[:,3] - DiffFusion.zero_bond(p, t, 6.0, "USD"))) < 1.0e-13
+        # integer-typed T (e.g. from JSON payloads) must give identical results
+        dfT_int = DiffFusion.zero_bonds(p, t, [4, 5, 6], "USD")
+        @test dfT_int == dfT
         dfT = DiffFusion.zero_bonds(p, t, [4.0, 5.0, 6.0], "EUR")
         @test size(dfT) == (5, 3)
         @test maximum(abs.(dfT[:,1] - DiffFusion.zero_bond(p, t, 4.0, "EUR"))) < 1.0e-13
