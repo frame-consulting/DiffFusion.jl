@@ -80,25 +80,17 @@ using Test
         option_times = [ 2.0, 5.0, 10.0 ]
         asset_volatilities = [ 0.15, 0.15, 0.15 ]
         #
-        (m, fit) = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), nothing, nothing, ch, option_times, asset_volatilities)
-        #println(m.sigma_x.values)
-        #println(fit)
-        @test isapprox(fit, zeros(3), atol=1.0e-14)
+        result = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), nothing, nothing, ch, option_times, asset_volatilities)
+        @test isapprox(result.fit, zeros(3), atol=1.0e-14)
         #
-        (m, fit) = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), dom_model, nothing, ch, option_times, asset_volatilities)
-        #println(m.sigma_x.values)
-        #println(fit)
-        @test isapprox(fit, zeros(3), atol=1.0e-14)
+        result = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), dom_model, nothing, ch, option_times, asset_volatilities)
+        @test isapprox(result.fit, zeros(3), atol=1.0e-14)
         #
-        (m, fit) = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), nothing, for_model, ch, option_times, asset_volatilities)
-        #println(m.sigma_x.values)
-        #println(fit)
-        @test isapprox(fit, zeros(3), atol=1.0e-14)
+        result = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), nothing, for_model, ch, option_times, asset_volatilities)
+        @test isapprox(result.fit, zeros(3), atol=1.0e-14)
         #
-        (m, fit) = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), dom_model, for_model, ch, option_times, asset_volatilities)
-        #println(m.sigma_x.values)
-        #println(fit)
-        @test isapprox(fit, zeros(3), atol=1.0e-14)
+        result = DiffFusion.lognormal_asset_model(DiffFusion.alias(ast_model), dom_model, for_model, ch, option_times, asset_volatilities)
+        @test isapprox(result.fit, zeros(3), atol=1.0e-14)
     end
 
 

@@ -119,6 +119,7 @@ include("analytics/Collateral.jl")
 include("analytics/Valuations.jl")
 include("analytics/Covariances.jl")
 
+include("calibration/ModelCalibrationResult.jl")
 include("calibration/ImpliedSwaptionVolatilities.jl")
 include("calibration/QuasiGaussianMultiFactorModelCalibration.jl")
 

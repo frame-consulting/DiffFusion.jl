@@ -188,8 +188,18 @@ using Test
             )
             #
             @test calib.model isa DiffFusion.QuasiGaussianMultiFactorModel
-            Δ = (calib.model_smile_matrix - smile_matrix) * 1e+4  # in bp
+            Δ = calib.fit * 1e+4  # in bp
             @test maximum(abs.(Δ)) < 3.2  # tolerance in bp
+            #
+            # we test (de-)serialisation here, because this is where we have the full calibration result available
+            d = DiffFusion.serialise(calib)
+            obj_dict = Dict(
+                DiffFusion.alias(ch) => ch,
+                DiffFusion.alias(ou_model) => ou_model,
+                "exp" => exp,
+            )
+            o = DiffFusion.deserialise(d, obj_dict)
+            @test o isa DiffFusion.ModelCalibrationResult
         else
             @info("Skipping calibration test for Julia $(VERSION).")
         end
