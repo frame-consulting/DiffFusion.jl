@@ -11,6 +11,8 @@ using Test
         @test DiffFusion.serialise("Std") == "Std"
         @test DiffFusion.serialise(42) == 42
         @test DiffFusion.serialise(42.1) == 42.1
+        @test DiffFusion.serialise(true) == true
+        @test DiffFusion.serialise(false) == false
         #
         d = Dict("A" => 1, "B" => 2.0, "C" => "Std" )
         @test DiffFusion.serialise(d) == OrderedCollections.OrderedDict{String, Any}(
