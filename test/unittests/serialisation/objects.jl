@@ -325,6 +325,74 @@ _serialisation_test_vararg_any(ys...) = ys
         obj = DiffFusion.deserialise(d)
         @test obj.fixed_rate == 3
         @test isa(obj.fixed_rate, Int)
+        #
+        # Malformed payloads throw informative ArgumentErrors (previously
+        # cryptic AssertionErrors).
+        #
+        # Missing 'typename' key (direct deserialise_object call, since
+        # deserialise treats dicts without 'typename' as plain dictionaries).
+        d = OrderedDict{String, Any}("constructor" => "flat_forward")
+        @test_throws ArgumentError DiffFusion.deserialise_object(d)
+        #
+        # Missing 'constructor' key.
+        d = OrderedDict{String, Any}("typename" => "DiffFusion.FlatForward")
+        @test_throws ArgumentError DiffFusion.deserialise(d)
+        #
+        # 'constructor' is not a string.
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FlatForward",
+            "constructor" => 42,
+        )
+        @test_throws ArgumentError DiffFusion.deserialise(d)
+        #
+        # Unknown constructor name.
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FlatForward",
+            "constructor" => "non_existing_constructor",
+        )
+        err = try
+            DiffFusion.deserialise(d)
+            nothing
+        catch e
+            e
+        end
+        @test isa(err, ArgumentError)
+        @test occursin("non_existing_constructor", sprint(showerror, err))
+        #
+        # 'kwargs' is not a dictionary.
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FlatForward",
+            "constructor" => "flat_forward",
+            "alias" => "USD",
+            "rate" => 0.03,
+            "kwargs" => 42,
+        )
+        @test_throws ArgumentError DiffFusion.deserialise(d)
+        #
+        # Invalid 'typename'.
+        d = OrderedDict{String, Any}(
+            "typename" => "Not A Type",
+            "constructor" => "flat_forward",
+            "alias" => "USD",
+            "rate" => 0.03,
+        )
+        @test_throws ArgumentError DiffFusion.deserialise(d)
+        #
+        # Constructor result does not match the declared 'typename'.
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.ZeroCurve",
+            "constructor" => "flat_forward",
+            "alias" => "USD",
+            "rate" => 0.03,
+        )
+        err = try
+            DiffFusion.deserialise(d)
+            nothing
+        catch e
+            e
+        end
+        @test isa(err, ArgumentError)
+        @test occursin("FlatForward", sprint(showerror, err))
     end
 
     @testset "Test serialisation validation helpers." begin
@@ -368,6 +436,43 @@ _serialisation_test_vararg_any(ys...) = ys
         # constructor call.
         @test DiffFusion._check_constructor_arity(42, "answer", 1) === nothing
         @test DiffFusion._coerce_numeric_args(42, Any[1]) == Any[1]
+        #
+        # Type name helpers reject type names that do not match the expected
+        # pattern (previously a cryptic AssertionError). "Float64" contains
+        # digits and thus does not match the pattern.
+        @test_throws ArgumentError DiffFusion._type_name_long(1.5)
+        @test_throws ArgumentError DiffFusion._type_name_short(1.5)
+        @test DiffFusion._type_name_long(DiffFusion.FlatForward("USD", 0.03)) == "DiffFusion.FlatForward"
+        @test DiffFusion._type_name_short(DiffFusion.FlatForward("USD", 0.03)) == "FlatForward"
+        #
+        # serialise_struct requires a struct type.
+        @test_throws ArgumentError DiffFusion.serialise_struct(1.5)
+        #
+        # The original error cause is preserved when a field of a DiffFusion
+        # struct fails to serialise (here the DataType field of a payoff,
+        # which cannot be serialised because DataType is defined in Core).
+        cr = DiffFusion.CompoundedRate(1.0, 2.0, 3.0, "EUR")
+        err = try
+            DiffFusion.serialise(cr)
+            nothing
+        catch e
+            e
+        end
+        @test isa(err, ErrorException)
+        @test occursin("CompoundedRate", sprint(showerror, err))
+        @test occursin("DataType", sprint(showerror, err))
+        #
+        # List entries without an alias throw an informative ArgumentError
+        # (previously a cryptic AssertionError).
+        d = OrderedDict{String, Any}("key" => "value")
+        err = try
+            DiffFusion.deserialise_from_list([d])
+            nothing
+        catch e
+            e
+        end
+        @test isa(err, ArgumentError)
+        @test occursin("alias", sprint(showerror, err))
     end
 
 end

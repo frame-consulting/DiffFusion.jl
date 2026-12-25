@@ -8,14 +8,26 @@ serialise(o::Context) = serialise_struct(o)
 
 
 """
-    serialise(o::BenchmarkTimesScaling)
+    serialise(o::Enum)
 
-Serialise a BenchmarkTimesScaling enumeration object.
+Serialise an enumeration object, e.g. BenchmarkTimesScaling, PathInterpolation
+or SwaptionSettlement.
+
+Only enumerations defined in the DiffFusion module can be serialised, since
+de-serialisation resolves constructors by name within DiffFusion.
 """
-function serialise(o::BenchmarkTimesScaling)
+function serialise(o::Enum)
+    T = typeof(o)
+    if parentmodule(T) !== DiffFusion
+        throw(ArgumentError(
+            "serialise: enumeration $T is defined in module $(parentmodule(T)), but " *
+            "only enumerations defined in DiffFusion can be serialised " *
+            "(de-serialisation resolves constructors by name in the DiffFusion module).",
+        ))
+    end
     d = OrderedDict{String, Any}()
-    d["typename"]    = string(typeof(o))
-    d["constructor"] = "BenchmarkTimesScaling"
+    d["typename"]    = _type_name_long(o)
+    d["constructor"] = _type_name_short(o)
     d["enumeration"] = Integer(o)
     return d
 end
