@@ -130,10 +130,19 @@ Serialise Integer.
 """
 serialise(o::Integer) = Int(o)
 
+
+"""
+    serialise(o::Bool)
+
+Serialise Bool.
+"""
+serialise(o::Bool) = o
+
+
 """
     serialise(o::ModelValue)
 
-Serialise Float.
+Serialise ModelValue (Number).
 """
 serialise(o::ModelValue) = Float64(o)
 
