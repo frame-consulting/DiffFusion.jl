@@ -91,8 +91,9 @@ function zero_curve(
     values::AbstractVector,
     interp_method = (x,y) -> linear_interpolation(x, y, extrapolation_bc = Line()),
     )
-    times_ = [ ModelTime(t) for t in times ]
-    return ZeroCurve(alias, times_, values, interp_method(times, values))
+    times = convert(Vector{ModelTime}, times)
+    @assert(length(times) == length(values))
+    return ZeroCurve(alias, times, values, interp_method(times, values))
 end
 
 """
@@ -193,8 +194,9 @@ function linear_zero_curve(
     times::AbstractVector,
     values::AbstractVector,
     )
-    times_ = [ ModelTime(t) for t in times ]
-    return LinearZeroCurve(alias, times_, values)
+    times = convert(Vector{ModelTime}, times)
+    @assert(length(times) == length(values))
+    return LinearZeroCurve(alias, times, values)
 end
 
 

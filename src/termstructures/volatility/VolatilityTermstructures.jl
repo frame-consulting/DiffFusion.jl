@@ -41,9 +41,9 @@ function backward_flat_volatility(
         @assert(values[idx] >= 0.0)
     end
     #
-    times_ = [ ModelTime(t) for t in times ]
+    times = convert(Vector{ModelTime}, times)
     #
-    return BackwardFlatVolatility(alias, times_, Matrix(values))
+    return BackwardFlatVolatility(alias, times, Matrix(values))
 end
 
 """

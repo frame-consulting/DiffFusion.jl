@@ -46,9 +46,9 @@ function backward_flat_parameter(
         @assert(times[k]<times[k+1])
     end
     #
-    times_ = [ ModelTime(t) for t in times ]
+    times = convert(Vector{ModelTime}, times)
     #
-    return BackwardFlatParameter(alias, times_, Matrix(values))
+    return BackwardFlatParameter(alias, times, Matrix(values))
 end
 
 """
@@ -106,9 +106,9 @@ function forward_flat_parameter(
         @assert(times[k]<times[k+1])
     end
     #
-    times_ = [ ModelTime(t) for t in times ]
+    times = convert(Vector{ModelTime}, times)
     #
-    return ForwardFlatParameter(alias, times_, Matrix(values))
+    return ForwardFlatParameter(alias, times, Matrix(values))
 end
 
 """
