@@ -22,6 +22,34 @@ end
 
 
 """
+    serialise(o::ModelCalibrationResult)
+
+Serialise a ModelCalibrationResult object.
+"""
+function serialise(o::ModelCalibrationResult)
+    d = OrderedDict{String, Any}()
+    d["typename"]    = _type_name_long(o)
+    d["constructor"] = "model_calibration_result"
+    d["model"]       = serialise(o.model)
+    d["fit"]         = serialise(o.fit)
+    additional_info = OrderedDict{String, Any}()
+    for (k, v) in o.additional_info
+        # try to serialise each additional_info entry,
+        # if it fails, store the error message instead
+        try
+            additional_info[k] = serialise(v)
+        catch e
+            @warn("Failed to serialise additional_info[$k]: $e")
+            additional_info[k] = string(e)
+        end
+    end
+    d["additional_info"] = additional_info
+    return d
+end
+
+
+
+"""
     serialise(o::GaussianHjmModel)
 
 Serialise GaussianHjmModel.

@@ -59,5 +59,5 @@ function lognormal_asset_model(
     #
     m1 = model(x0, m0, length(option_times))
     fit = model_implied_volatilties(m1, dom_model, for_model, ch, option_times) - asset_volatilities
-    return (model=m1, fit=fit)        
+    return model_calibration_result(m1, fit)
 end

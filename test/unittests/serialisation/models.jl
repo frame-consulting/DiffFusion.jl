@@ -721,7 +721,7 @@ using YAML
             @test string(o) == string(c)
         end
         #
-        @test_throws AssertionError DiffFusion.deserialise(d)
+        @test_throws ArgumentError DiffFusion.deserialise(d)
         #println(d)
     end
 
@@ -841,6 +841,22 @@ using YAML
         @test s == d
         @test string(o) == string(context)
         # println(d)
+    end
+
+    @testset "ModelCalibrationResult (de-)serialisation." begin
+        models = setup_models(ch_full)
+        result = DiffFusion.model_calibration_result(
+            models[1],
+            zeros(5),
+            Dict{Any, Any}()
+        )
+        obj_dict = Dict(
+            "One" => ch_one,
+            "Full" => ch_full,
+        )
+        d = DiffFusion.serialise(result)
+        o = DiffFusion.deserialise(d, obj_dict)
+        @test string(o) == string(result)
     end
 
 end

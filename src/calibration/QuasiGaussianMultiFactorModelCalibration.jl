@@ -546,6 +546,7 @@ function quasi_gaussian_multi_factor_model(
     )
     @info("Finished calibration, calculate results...")
     x1 = lsqfit_results.param
+    model_1 = quasi_gaussian_multi_factor_model(x1, model)
     model_smile_matrix = _implied_volatilities(
         x1,
         exercise_times,
@@ -558,12 +559,10 @@ function quasi_gaussian_multi_factor_model(
         n_paths,
         brownian_increments,
     )
-    model_1 = quasi_gaussian_multi_factor_model(x1, model)
+    fit = model_smile_matrix - smile_matrix
     @info("Done calibration.")
-    return (
-        model = model_1,
-        model_smile_matrix = model_smile_matrix,
-        lsqfit_results = lsqfit_results
-    )
+    return model_calibration_result(model_1, fit, OrderedDict(
+        "model_smile_matrix" => model_smile_matrix,
+        "lsqfit_results" => lsqfit_results,
+    ))
 end
-

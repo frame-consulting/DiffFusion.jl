@@ -59,10 +59,14 @@ Create a dictionary from an arbitrary struct object
 function serialise_struct(o::Any)
     @assert isstructtype(typeof(o))
     d = OrderedDict{String, Any}()
-    d["typename"] = _type_name_long(o)
-    d["constructor"] = _type_name_short(o)
-    for name in propertynames(o)
-        d[string(name)] = serialise(getfield(o, name))
+    try
+        d["typename"] = _type_name_long(o)
+        d["constructor"] = _type_name_short(o)
+        for name in propertynames(o)
+            d[string(name)] = serialise(getfield(o, name))
+        end
+    catch e
+        error("Failed to serialise struct of type $(typeof(o)).")
     end
     return d
 end
@@ -193,8 +197,16 @@ function deserialise(
         (last(o, n_last) == _serialise_key_references[2])
         # we found a key
         dict_key = o[begin+n_first:end-n_last]
-        @assert !isnothing(d)
-        @assert haskey(d, dict_key)
+        if isnothing(d)
+            throw(ArgumentError(
+                "deserialise: cannot resolve reference key $(dict_key) without a repository dictionary.",
+            ))
+        end
+        if !haskey(d, dict_key)
+            throw(ArgumentError(
+                "deserialise: cannot resolve reference key $(dict_key) because it is not present in the repository dictionary.",
+            ))
+        end
         obj = d[dict_key]
         if isa(obj, Future)
             return fetch(obj)
