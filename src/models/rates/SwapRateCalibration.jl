@@ -28,6 +28,9 @@ function gaussian_hjm_model(
     volatility_regularisation::ModelValue = 0.0,
     scaling_type::BenchmarkTimesScaling = _default_benchmark_time_scaling,
     )
+    # we need ModelTime as input for down-stream functions
+    option_times = convert(Vector{ModelTime}, option_times)
+    swap_maturities = convert(Vector{ModelTime}, swap_maturities)
     #
     # check inputs first
     @assert length(option_times) > 0
@@ -132,6 +135,10 @@ function gaussian_hjm_model(
     swap_maturity_indices::Union{AbstractVector, Nothing} = nothing,
     swap_maturity_weights::Union{AbstractVector, Nothing} = nothing,
     )
+    #
+    # we need ModelTime as input for down-stream functions
+    option_times = convert(Vector{ModelTime}, option_times)
+    swap_maturities = convert(Vector{ModelTime}, swap_maturities)
     #
     # check inputs first
     @assert length(option_times) > 0

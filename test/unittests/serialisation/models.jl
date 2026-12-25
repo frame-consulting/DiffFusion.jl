@@ -721,7 +721,9 @@ using YAML
             @test string(o) == string(c)
         end
         #
+        # Check that deserialisation fails
         @test_throws ArgumentError DiffFusion.deserialise(d)
+        @test_throws ArgumentError DiffFusion.deserialise(d, Dict())
         #println(d)
     end
 

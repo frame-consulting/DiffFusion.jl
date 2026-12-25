@@ -21,6 +21,9 @@ function lognormal_asset_model(
     asset_volatilities::AbstractVector,
     )
     #
+    # we need ModelTime as input for down-stream functions
+    option_times = convert(Vector{ModelTime}, option_times)
+    #
     # check inputs first
     @assert length(option_times) > 0
     @assert option_times[1] > 0
