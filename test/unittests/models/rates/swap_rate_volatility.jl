@@ -214,6 +214,16 @@ using Test
         @test all(σ .> 0.0090)
         @test all(σ .< 0.0103)
         #
+        # integer-typed inputs (e.g. from JSON payloads) must give identical results
+        σ_int = DiffFusion.model_implied_volatilties(yts, m, [1, 2, 5, 10], [2, 10, 20])
+        @test σ_int == σ
+        #
+        # direct vector overload with integer-typed swap times and weights
+        σ_vec = DiffFusion.model_implied_volatilties(
+            yts, m, [1, 2, 5, 10], [0:2, 0:10, 0:20], [[1, 1], ones(10), ones(20)],
+        )
+        @test σ_vec == σ
+        #
         c = 0.30
         ch = DiffFusion.correlation_holder("Full")
         DiffFusion.set_correlation!(ch, "EUR_f_1", "EUR_f_2", c)

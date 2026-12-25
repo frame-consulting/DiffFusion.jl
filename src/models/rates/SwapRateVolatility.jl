@@ -21,7 +21,8 @@ function zero_bonds(
     )
     #
     df1 = discount(yts, t)
-    df2 = [ discount(yts, T_) for T_ in T ]
+    # we need ModelTime as input for down-stream functions (T may be integer-typed)
+    df2 = [ discount(yts, ModelTime(T_)) for T_ in T ]
     s = log_zero_bonds(m, alias(m), t, T, SX)
     zb = (df2./df1)' .* exp.((-1.0) .* s)
     return zb
@@ -323,6 +324,9 @@ function model_implied_volatilties(
     @assert length(option_times) == size(swap_times)[1]
     @assert size(swap_times) == size(swap_weights)
     #
+    # we need ModelTime as input for down-stream functions
+    option_times = convert(Vector{ModelTime}, option_times)
+    #
     if isnothing(SX)
         X = zeros( (length(state_alias(m)), 1) )
         SX = model_state(X, m)
@@ -408,6 +412,9 @@ function model_implied_volatilties(
     swap_maturities::AbstractVector,
     SX::Union{ModelState, Nothing} = nothing
     )
+    #
+    # we need ModelTime as input for down-stream functions
+    swap_maturities = convert(Vector{ModelTime}, swap_maturities)
     #
     swap_times = [
         0:maturity for maturity in swap_maturities

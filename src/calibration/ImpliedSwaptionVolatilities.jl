@@ -76,6 +76,9 @@ function implied_swaption_volatilities(
     relative_strikes::AbstractVector,
     )
     #
+    # we need ModelTime as input for down-stream functions
+    fixed_times = convert(Vector{ModelTime}, fixed_times)
+    #
     ccy_key = "CCY"
     ctx = context(
         "Std",

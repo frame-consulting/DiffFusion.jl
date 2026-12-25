@@ -154,7 +154,8 @@ function zero_bonds(p::Path, t::ModelTime, T::AbstractVector, key::String)
         ts_alias_2 = entry.termstructure_dict[ts_key_2]
     end
     df1 = discount(t, p.ts_dict, ts_alias_1, ts_alias_2, op)
-    df2 = [ discount(T_, p.ts_dict, ts_alias_1, ts_alias_2, op) for T_ in T ]
+    # we need ModelTime as input for down-stream functions (T may be integer-typed)
+    df2 = [ discount(ModelTime(T_), p.ts_dict, ts_alias_1, ts_alias_2, op) for T_ in T ]
     if isnothing(entry.model_alias)
         return (df2./df1)' .* ones(length(p))
     end
