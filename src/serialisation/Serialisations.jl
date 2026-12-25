@@ -35,7 +35,12 @@ Return type name as string with "DiffFusion....".
 function _type_name_long(o::Any)
     s = string(typeof(o))
     m = match(_type_pattern, s)
-    @assert !isnothing(m) && length(m) == 3
+    if isnothing(m) || length(m) != 3
+        throw(ArgumentError(
+            "_type_name_long: type name '$s' does not match the expected pattern; " *
+            "only types defined in the DiffFusion module can be serialised.",
+        ))
+    end
     return m[1] * m[2]
 end
 
@@ -47,17 +52,38 @@ Return type name as string without "DiffFusion....".
 function _type_name_short(o::Any)
     s = string(typeof(o))
     m = match(_type_pattern, s)
-    @assert !isnothing(m) && length(m) == 3
+    if isnothing(m) || length(m) != 3
+        throw(ArgumentError(
+            "_type_name_short: type name '$s' does not match the expected pattern; " *
+            "only types defined in the DiffFusion module can be serialised.",
+        ))
+    end
     return m[2]
 end
 
 """
     serialise_struct(o::Any)
 
-Create a dictionary from an arbitrary struct object
+Create a dictionary from an arbitrary struct object.
+
+Only structs defined in the DiffFusion module can be serialised, since
+de-serialisation resolves constructors by name within DiffFusion.
 """
 function serialise_struct(o::Any)
-    @assert isstructtype(typeof(o))
+    T = typeof(o)
+    if !isstructtype(T)
+        throw(ArgumentError(
+            "serialise_struct: expected a struct type, received $T.",
+        ))
+    end
+    if parentmodule(T) !== DiffFusion
+        throw(ArgumentError(
+            "serialise_struct: cannot serialise object of type $T from module " *
+            "$(parentmodule(T)); only types defined in the DiffFusion module " *
+            "can be serialised (de-serialisation resolves constructors by name " *
+            "in the DiffFusion module).",
+        ))
+    end
     d = OrderedDict{String, Any}()
     try
         d["typename"] = _type_name_long(o)
@@ -66,7 +92,7 @@ function serialise_struct(o::Any)
             d[string(name)] = serialise(getfield(o, name))
         end
     catch e
-        error("Failed to serialise struct of type $(typeof(o)).")
+        error("Failed to serialise struct of type $(typeof(o)): $(sprint(showerror, e))")
     end
     return d
 end
@@ -541,6 +567,9 @@ Constructor arguments are validated and coerced before the constructor call:
    the converted value would be accepted (e.g. JSON payloads where `0` and
    `0.0` are indistinguishable). Set `coerce_numbers=false` to disable this
    coercion.
+ - Malformed payloads (missing or invalid `typename`, `constructor` or
+   `kwargs` entries, unknown constructor names, or a constructor result that
+   does not match the declared `typename`) throw an `ArgumentError`.
 """
 function deserialise_object(
     o::OrderedDict,
@@ -548,11 +577,27 @@ function deserialise_object(
     validate_keys::Bool = true,
     coerce_numbers::Bool = true,
 )
-    @assert haskey(o, "typename")
-    @assert haskey(o, "constructor")
+    if !haskey(o, "typename")
+        throw(ArgumentError("deserialise_object: payload is missing the 'typename' key."))
+    end
+    if !haskey(o, "constructor")
+        throw(ArgumentError("deserialise_object: payload is missing the 'constructor' key."))
+    end
     func_name = o["constructor"]
-    @assert isa(func_name, AbstractString)
-    @assert func_name in _eligible_func_names
+    if !isa(func_name, AbstractString)
+        throw(ArgumentError(
+            "deserialise_object: 'constructor' must be a string, " *
+            "received a value of type $(typeof(func_name)).",
+        ))
+    end
+    if !(func_name in _eligible_func_names)
+        throw(ArgumentError(
+            "deserialise_object: unknown constructor '$func_name'. " *
+            "The constructor must be the name of a function or type defined in " *
+            "the DiffFusion module, since de-serialisation resolves constructors " *
+            "by name.",
+        ))
+    end
     #
     func = eval(Meta.parse(func_name))
     arg_dict = OrderedDict(o)
@@ -561,7 +606,12 @@ function deserialise_object(
     kwargs = ()
     if haskey(arg_dict, "kwargs")
         kwarg_dict = arg_dict["kwargs"]
-        @assert isa(kwarg_dict, AbstractDict)
+        if !isa(kwarg_dict, AbstractDict)
+            throw(ArgumentError(
+                "deserialise_object: 'kwargs' must be a dictionary, " *
+                "received a value of type $(typeof(kwarg_dict)).",
+            ))
+        end
         symbols = (Symbol(key) for key in keys(kwarg_dict))
         kwargs = (
             s => deserialise(v, d; validate_keys = validate_keys, coerce_numbers = coerce_numbers)
@@ -586,9 +636,21 @@ function deserialise_object(
     obj = func(args...; kwargs...)
     #
     type_name_full = o["typename"]  # should be DiffFusion.[some type]
-    @assert !isnothing(match(_type_pattern, type_name_full))
+    if !isa(type_name_full, AbstractString) ||
+        isnothing(match(_type_pattern, type_name_full))
+        throw(ArgumentError(
+            "deserialise_object: invalid 'typename' $(repr(type_name_full)); " *
+            "expected a DiffFusion type name such as 'DiffFusion.ZeroCurve'.",
+        ))
+    end
     obj_type = eval(Meta.parse(type_name_full))
-    @assert isa(obj, obj_type)
+    if !isa(obj, obj_type)
+        throw(ArgumentError(
+            "deserialise_object: constructor '$func_name' returned an object of type " *
+            "$(typeof(obj)), which does not match the declared 'typename' " *
+            "'$type_name_full'.",
+        ))
+    end
     #
     return obj
 end
@@ -613,7 +675,12 @@ function deserialise_from_list(
     obj_dict = OrderedDict{String, Any}()
     for d in dict_list
         obj = deserialise(d, obj_dict; validate_keys = validate_keys, coerce_numbers = coerce_numbers)
-        @assert hasproperty(obj, :alias) || haskey(obj, "alias")
+        if !(hasproperty(obj, :alias) || haskey(obj, "alias"))
+            throw(ArgumentError(
+                "deserialise_from_list: de-serialised object of type $(typeof(obj)) " *
+                "has no 'alias' property or key; cannot capture object references.",
+            ))
+        end
         if hasproperty(obj, :alias)
             obj_dict[obj.alias] = obj
         else
