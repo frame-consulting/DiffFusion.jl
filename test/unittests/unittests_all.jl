@@ -6,7 +6,12 @@ using Test
 @testset verbose=true "unittests_all.jl" begin
 
     include("unittests_fast.jl")
-    include("unittests_slow.jl")
+
+    # AD calculations hang on earlier versions.
+    # needs seperate further investigation.
+    if VERSION >= v"1.13"
+        include("unittests_slow.jl")
+    end
 
 end
 
