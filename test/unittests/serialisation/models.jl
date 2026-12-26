@@ -90,6 +90,11 @@ using YAML
                 ),
             "correlation_holder" => "{Full}",
             "quanto_model" => "nothing",
+            "scaling_type" => OrderedDict{String, Any}(
+                "typename"    => "DiffFusion.BenchmarkTimesScaling",
+                "constructor" => "BenchmarkTimesScaling",
+                "enumeration" => 0,
+                ),
         )
         o = DiffFusion.deserialise(d, ref_dict)
         if VERSION >= v"1.7" # equality tests fail with Julia 1.6
@@ -125,6 +130,11 @@ using YAML
                 ),
             "correlation_holder" => "{Full}",
             "quanto_model" => "{EUR-USD}",
+            "scaling_type" => OrderedDict{String, Any}(
+                "typename"    => "DiffFusion.BenchmarkTimesScaling",
+                "constructor" => "BenchmarkTimesScaling",
+                "enumeration" => 0,
+                ),
         )
         o = DiffFusion.deserialise(d, ref_dict)
         if VERSION >= v"1.7" # equality tests fail with Julia 1.6
@@ -656,6 +666,11 @@ using YAML
                         ),
                     "correlation_holder" => "{One}",
                     "quanto_model" => "nothing",
+                    "scaling_type" => OrderedDict{String, Any}(
+                        "typename"    => "DiffFusion.BenchmarkTimesScaling",
+                        "constructor" => "BenchmarkTimesScaling",
+                        "enumeration" => 0,
+                        ),
                     ),
                 OrderedDict(
                     "typename" => "DiffFusion.LognormalAssetModel",
@@ -698,6 +713,11 @@ using YAML
                         ),
                     "correlation_holder" => "{One}",
                     "quanto_model" => "{EUR-USD}",
+                    "scaling_type" => OrderedDict{String, Any}(
+                        "typename"    => "DiffFusion.BenchmarkTimesScaling",
+                        "constructor" => "BenchmarkTimesScaling",
+                        "enumeration" => 0,
+                        ),
                     ),
                 OrderedDict(
                     "typename" => "DiffFusion.LognormalAssetModel",
@@ -769,6 +789,31 @@ using YAML
         obj_dict = DiffFusion.deserialise_from_list(dict_list)
         @test haskey(obj_dict, "config")
         @test obj_dict["config"] == Dict{String, Any}("seed" => 42, "alias" => "config")
+    end
+
+
+    @testset "De-serialisation of objects with derived alias." begin
+        # QuasiGaussianMultiFactorModel has no alias property; its alias is
+        # derived via the alias(obj) interface function from the underlying
+        # Gaussian model.
+        ch = DiffFusion.correlation_holder("Std")
+        delta = DiffFusion.flat_parameter([ 1.0, ])
+        chi = DiffFusion.flat_parameter([ 0.01, ])
+        sigma_f = DiffFusion.flat_volatility("EUR", 0.005)
+        gaussian_model = DiffFusion.gaussian_hjm_model("EUR", delta, chi, sigma_f, ch, nothing)
+        slope_d = DiffFusion.flat_parameter("Std", -0.1)
+        slope_u = DiffFusion.flat_parameter("Std", 0.1)
+        qg_model = DiffFusion.quasi_gaussian_multi_factor_model(
+            gaussian_model, slope_d, slope_u, 1.0e-4, 5.0e-2, nothing, nothing,
+        )
+        @test !hasproperty(qg_model, :alias)
+        @test DiffFusion.alias(qg_model) == "EUR"
+        #
+        dict_list = [ DiffFusion.serialise(ch), DiffFusion.serialise(qg_model) ]
+        obj_dict = DiffFusion.deserialise_from_list(dict_list)
+        @test haskey(obj_dict, "Std")
+        @test haskey(obj_dict, "EUR")
+        @test obj_dict["EUR"] isa DiffFusion.QuasiGaussianMultiFactorModel
     end
 
 
