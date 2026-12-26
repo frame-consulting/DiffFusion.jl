@@ -374,6 +374,11 @@ function model_implied_volatilties(
     SX::Union{ModelState, Nothing} = nothing
     )
     #
+    # we need ModelTime as input for down-stream functions
+    # swap_times get converted to ModelTime by subsequent
+    # addition to option_times, which are converted here
+    option_times = convert(Vector{ModelTime}, option_times)
+    #
     @assert length(swap_times) == length(swap_weights)
     swap_times_matrix = [
         option_times[i] .+ swap_times[j]
