@@ -473,6 +473,18 @@ _serialisation_test_vararg_any(ys...) = ys
         end
         @test isa(err, ArgumentError)
         @test occursin("alias", sprint(showerror, err))
+        #
+        # Objects without any alias source throw an informative ArgumentError
+        # (previously a MethodError from haskey on non-dictionary objects).
+        d = OrderedDict{String, Any}(
+            "typename" => "DiffFusion.FixedRateCoupon",
+            "constructor" => "FixedRateCoupon",
+            "pay_time" => 1.0,
+            "fixed_rate" => 0.03,
+            "year_fraction" => 0.5,
+            "first_time" => "nothing",
+        )
+        @test_throws ArgumentError DiffFusion.deserialise_from_list([d])
     end
 
 end

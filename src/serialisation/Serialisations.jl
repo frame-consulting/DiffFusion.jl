@@ -120,7 +120,7 @@ Serialise an arbitrary object.
 """
 function serialise(o::Any)
     if !isstructtype(typeof(o))
-        error("Method serialise needs to be implemented for non-struct type.")
+        error("Method serialise needs to be implemented for non-struct type $(typeof(o)).")
     end
     return serialise_struct(o)
 end
@@ -191,6 +191,32 @@ function serialise(o::AbstractDict)
     for key in keys(o)
         d[string(key)] = serialise(o[key])
     end
+    return d
+end
+
+
+"""
+    serialise(o::Enum)
+
+Serialise an enumeration object, e.g. BenchmarkTimesScaling, PathInterpolation
+or SwaptionSettlement.
+
+Only enumerations defined in the DiffFusion module can be serialised, since
+de-serialisation resolves constructors by name within DiffFusion.
+"""
+function serialise(o::Enum)
+    T = typeof(o)
+    if parentmodule(T) !== DiffFusion
+        throw(ArgumentError(
+            "serialise: enumeration $T is defined in module $(parentmodule(T)), but " *
+            "only enumerations defined in DiffFusion can be serialised " *
+            "(de-serialisation resolves constructors by name in the DiffFusion module).",
+        ))
+    end
+    d = OrderedDict{String, Any}()
+    d["typename"]    = _type_name_long(o)
+    d["constructor"] = _type_name_short(o)
+    d["enumeration"] = Integer(o)
     return d
 end
 
@@ -664,6 +690,11 @@ end
 
 De-serialise a list of objects and capture references.
 
+The alias of each de-serialised object is resolved from its `alias`
+property, an `alias` dictionary key, or the `alias(obj)` interface
+function, in this order. Objects for which no alias can be determined
+throw an `ArgumentError`.
+
 The keyword arguments `validate_keys` and `coerce_numbers` are passed through
 to `deserialise`. See `deserialise_object`.
 """
@@ -675,17 +706,20 @@ function deserialise_from_list(
     obj_dict = OrderedDict{String, Any}()
     for d in dict_list
         obj = deserialise(d, obj_dict; validate_keys = validate_keys, coerce_numbers = coerce_numbers)
-        if !(hasproperty(obj, :alias) || haskey(obj, "alias"))
+        if hasproperty(obj, :alias)
+            obj_alias = obj.alias
+        elseif obj isa AbstractDict && haskey(obj, "alias")
+            obj_alias = obj["alias"]
+        elseif applicable(alias, obj)
+            obj_alias = alias(obj)
+        else
             throw(ArgumentError(
-                "deserialise_from_list: de-serialised object of type $(typeof(obj)) " *
-                "has no 'alias' property or key; cannot capture object references.",
+                "deserialise_from_list: cannot determine an alias for the de-serialised " *
+                "object of type $(typeof(obj)); expected an 'alias' property, an 'alias' " *
+                "dictionary key, or an alias(obj) method.",
             ))
         end
-        if hasproperty(obj, :alias)
-            obj_dict[obj.alias] = obj
-        else
-            obj_dict[obj["alias"]] = obj
-        end
+        obj_dict[obj_alias] = obj
     end
     return obj_dict
 end
